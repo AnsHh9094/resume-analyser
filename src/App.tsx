@@ -235,6 +235,21 @@ export default function App() {
       {viewState === 'loading' && (
         <SiriWaveLoader viewState={viewState} activeStage={activeStage} />
       )}
+
+      {/* Permanent UI Watermark */}
+      <div style={{
+        position: 'fixed',
+        bottom: '12px',
+        right: '16px',
+        fontSize: '11px',
+        color: 'rgba(255,255,255,0.15)',
+        pointerEvents: 'none',
+        zIndex: 9999,
+        fontWeight: 600,
+        letterSpacing: '0.5px'
+      }}>
+        © 2026 Ansh (AnsHh9094)
+      </div>
     </>
   );
 }

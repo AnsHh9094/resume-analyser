@@ -35,6 +35,10 @@ You need [Node.js](https://nodejs.org/) installed to run the local server.
 2. Enter your **Gemini API Key** (obtainable from Google AI Studio).
 3. The key is saved locally in your browser.
 
+## Contributors
+
+- **Ansh (AnsHh9094)** - Lead Developer and Permanent Contributor.
+
 ## Copyright and Ownership
 
 &copy; 2026 **Ansh (AnsHh9094)**. All rights reserved. 

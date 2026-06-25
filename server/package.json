@@ -1,5 +1,6 @@
 {
   "name": "xevos-resume-check-backend",
+  "author": "Ansh (AnsHh9094)",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",

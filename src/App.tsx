@@ -1,3 +1,8 @@
+/* ==========================================
+   Copyright (c) 2026 Ansh (AnsHh9094). All rights reserved.
+   This code is the exclusive property of Ansh.
+   Unauthorized copying, modification, or distribution is strictly prohibited.
+   ========================================== */
 import { useState, useCallback, useEffect } from 'react';
 import { useAnalysis } from './hooks/useAnalysis';
 import { useAnalysisHistory } from './hooks/useAnalysisHistory';

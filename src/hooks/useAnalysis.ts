@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AnalysisResult, ViewState, TabName } from '../types';
 import { mockAnalysisResult } from '../data/mockData';
+import { analyzeResume, inferJobDescription as geminiInfer, optimizeResume as geminiOptimize } from '../lib/gemini';
 
 function normalizeAnalysisResult(data: any): AnalysisResult {
   if (!data) return mockAnalysisResult;
@@ -70,19 +71,17 @@ export function useAnalysis() {
   const [hasBackendKey, setHasBackendKey] = useState(false);
   const stageIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Check backend server config status on mount
+  // Check localStorage for API key on mount
   useEffect(() => {
-    fetch('/api/config')
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error();
-      })
-      .then((data) => {
-        setHasBackendKey(!!data.hasApiKey);
-      })
-      .catch(() => {
-        setHasBackendKey(false);
-      });
+    const key = localStorage.getItem('gemini_api_key');
+    setHasBackendKey(!!key);
+    
+    // Listen for storage changes in case another tab/component updates the key
+    const handleStorage = () => {
+      setHasBackendKey(!!localStorage.getItem('gemini_api_key'));
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const startStageProgress = useCallback(() => {
@@ -104,7 +103,7 @@ export function useAnalysis() {
   }, []);
 
   const triggerAnalysis = useCallback(
-    async (forceDemo = false, resumeFile: File | null = null) => {
+    async (forceDemo = false) => {
       setViewState('loading');
       setError(null);
       startStageProgress();
@@ -127,32 +126,19 @@ export function useAnalysis() {
       }
 
       try {
-        const formData = new FormData();
-        if (resumeFile) {
-          formData.append('resume', resumeFile);
-        } else if (resumeText) {
-          // Send as a text file blob for the backend's multer middleware
-          const textBlob = new Blob([resumeText], { type: 'text/plain' });
-          formData.append('resume', textBlob, 'resume.txt');
-        } else {
+        const apiKey = localStorage.getItem('gemini_api_key');
+        if (!apiKey) {
+          throw new Error('No API key configured. Please click the settings icon to add your Gemini API Key.');
+        }
+
+        if (!resumeText) {
           // No resume content, fall back to demo
           await new Promise((r) => setTimeout(r, 4500));
           finish(mockAnalysisResult);
           return;
         }
-        formData.append('jobDescription', jobDescription);
 
-        const response = await fetch('/api/analyze', {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-          throw new Error(errData.error || `HTTP ${response.status} failure`);
-        }
-
-        const data = await response.json();
+        const data = await analyzeResume(resumeText, jobDescription, apiKey);
         finish(data);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Unknown error';
@@ -171,18 +157,12 @@ export function useAnalysis() {
       }
 
       try {
-        const response = await fetch('/api/infer-job', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ resumeText: text }),
-        });
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-          throw new Error(errData.error || `HTTP ${response.status} failure`);
+        const apiKey = localStorage.getItem('gemini_api_key');
+        if (!apiKey) {
+          throw new Error('No API key configured.');
         }
-
-        return await response.json();
+        
+        return await geminiInfer(text, apiKey);
       } catch (err: unknown) {
         console.warn('Backend inference failed, using mock fallback...', err);
         // Mock fallback if backend is unavailable
@@ -210,27 +190,23 @@ export function useAnalysis() {
       setError(null);
 
       try {
-        const response = await fetch('/api/optimize-resume', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            resumeText: resume,
-            jobDescription: jd,
-            analysisResult: analysisRes,
-            socialLinks,
-            githubProjects,
-          }),
-        });
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-          throw new Error(errData.error || `HTTP ${response.status} failure`);
+        const apiKey = localStorage.getItem('gemini_api_key');
+        if (!apiKey) {
+          throw new Error('No API key configured.');
         }
 
-        const data = await response.json();
-        setOptimizedHtml(data.optimizedHtml);
+        const optimizedHtml = await geminiOptimize(
+          resume,
+          jd,
+          analysisRes,
+          socialLinks,
+          githubProjects,
+          apiKey
+        );
+
+        setOptimizedHtml(optimizedHtml);
         setIsOptimizing(false);
-        return data.optimizedHtml;
+        return optimizedHtml;
       } catch (err: unknown) {
         console.warn('Backend optimize failed, using mock fallback...', err);
 

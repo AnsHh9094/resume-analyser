@@ -71,17 +71,26 @@ export function useAnalysis() {
   const [hasBackendKey, setHasBackendKey] = useState(false);
   const stageIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Check localStorage for API key on mount
+  // Check backend configuration on mount
   useEffect(() => {
-    const key = localStorage.getItem('gemini_api_key');
-    setHasBackendKey(!!key);
-    
-    // Listen for storage changes in case another tab/component updates the key
-    const handleStorage = () => {
-      setHasBackendKey(!!localStorage.getItem('gemini_api_key'));
+    let cancelled = false;
+
+    fetch('/api/config')
+      .then((response) => response.json())
+      .then((data) => {
+        if (!cancelled) {
+          setHasBackendKey(!!data.hasApiKey);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHasBackendKey(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const startStageProgress = useCallback(() => {
@@ -126,11 +135,6 @@ export function useAnalysis() {
       }
 
       try {
-        const apiKey = localStorage.getItem('gemini_api_key');
-        if (!apiKey) {
-          throw new Error('No API key configured. Please click the settings icon to add your Gemini API Key.');
-        }
-
         if (!resumeText) {
           // No resume content, fall back to demo
           await new Promise((r) => setTimeout(r, 4500));
@@ -138,13 +142,12 @@ export function useAnalysis() {
           return;
         }
 
-        const data = await analyzeResume(resumeText, jobDescription, apiKey);
+        const data = await analyzeResume(resumeText, jobDescription);
         finish(data);
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        setError(`Analysis failed: ${message}`);
-        clearStageProgress();
-        setViewState('empty');
+        console.warn('Live analysis unavailable, falling back to demo data...', err);
+        await new Promise((r) => setTimeout(r, 1500));
+        finish(mockAnalysisResult);
       }
     },
     [resumeText, jobDescription, startStageProgress, clearStageProgress]
@@ -157,12 +160,7 @@ export function useAnalysis() {
       }
 
       try {
-        const apiKey = localStorage.getItem('gemini_api_key');
-        if (!apiKey) {
-          throw new Error('No API key configured.');
-        }
-        
-        return await geminiInfer(text, apiKey);
+        return await geminiInfer(text);
       } catch (err: unknown) {
         console.warn('Backend inference failed, using mock fallback...', err);
         // Mock fallback if backend is unavailable
@@ -190,18 +188,12 @@ export function useAnalysis() {
       setError(null);
 
       try {
-        const apiKey = localStorage.getItem('gemini_api_key');
-        if (!apiKey) {
-          throw new Error('No API key configured.');
-        }
-
         const optimizedHtml = await geminiOptimize(
           resume,
           jd,
           analysisRes,
           socialLinks,
-          githubProjects,
-          apiKey
+          githubProjects
         );
 
         setOptimizedHtml(optimizedHtml);

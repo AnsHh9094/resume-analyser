@@ -8,7 +8,6 @@ import { useAnalysis } from './hooks/useAnalysis';
 import { useAnalysisHistory } from './hooks/useAnalysisHistory';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { SettingsModal } from './components/SettingsModal';
 import { AnalyzeControl } from './components/AnalyzeControl';
 import { EmptyState } from './components/EmptyState';
 import { SiriWaveLoader } from './components/SiriWaveLoader';
@@ -22,7 +21,6 @@ import type { PageName } from './types';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageName>('analysis');
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const {
     viewState,
@@ -123,16 +121,6 @@ export default function App() {
       <div className="main-wrapper">
         <TopBar
           hasApiKey={hasBackendKey}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-        />
-        
-        <SettingsModal 
-          isOpen={isSettingsOpen} 
-          onClose={() => setIsSettingsOpen(false)} 
-          onSave={(key) => {
-            localStorage.setItem('gemini_api_key', key);
-            window.dispatchEvent(new Event('storage'));
-          }}
         />
 
         {/* Inline Error Banner */}

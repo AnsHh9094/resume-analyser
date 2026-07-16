@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { AnalysisResult } from '../types';
+import { initiateRazorpayPayment } from '../utils/payment';
 
 interface BulletPointsPanelProps {
   readonly result: AnalysisResult;
@@ -24,6 +25,7 @@ export function BulletPointsPanel({
   isOptimizing,
   onOptimizeResume,
 }: BulletPointsPanelProps) {
+  const isPro = localStorage.getItem('xevos_pro_status') === 'active';
   const [subTab, setSubTab] = useState<'bullets' | 'full'>('bullets');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -179,7 +181,19 @@ export function BulletPointsPanel({
         </button>
       </div>
 
-      {subTab === 'bullets' && (
+      {/* Paywall Container */}
+      <div style={{ position: 'relative' }}>
+        
+        {/* Content area that gets blurred if not Pro */}
+        <div style={{
+          filter: !isPro ? 'blur(10px)' : 'none',
+          pointerEvents: !isPro ? 'none' : 'auto',
+          userSelect: !isPro ? 'none' : 'auto',
+          transition: 'filter 0.3s ease',
+          opacity: !isPro ? 0.6 : 1
+        }}>
+
+          {subTab === 'bullets' && (
         <div className="bullets-enhancement-list">
           {(result?.bullets || []).map((bullet, i) => (
             <div key={i} className="bullet-comparison-card">
@@ -521,6 +535,97 @@ export function BulletPointsPanel({
           </div>
         </div>
       )}
+      
+      </div> {/* End of blurred content area */}
+
+      {/* Paywall Overlay */}
+      {!isPro && (
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 10,
+        }}>
+          <div className="glass-panel glass-panel-elevated" style={{
+            padding: '40px',
+            maxWidth: '480px',
+            textAlign: 'center',
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            border: '1px solid rgba(236, 72, 153, 0.3)',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px rgba(236, 72, 153, 0.15)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '24px'
+          }}>
+            <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #ec4899)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '8px' }}>
+              <span className="material-symbols-outlined" style={{ color: 'white', fontSize: '32px' }}>lock_open</span>
+            </div>
+            
+            <div>
+              <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 12px 0', background: 'linear-gradient(to right, #fff, #a5b4fc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                Unlock ATS Optimizer
+              </h2>
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Your resume currently matches at <strong style={{ color: 'var(--text-primary)' }}>{result?.matchScore || 50}%</strong>. 
+                Our AI can rewrite your experience bullets to hit the <strong style={{ color: '#10b981' }}>95%+</strong> mark and instantly compile a beautiful, ATS-compliant PDF.
+              </p>
+            </div>
+
+            {/* Micro Graph / Visual */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', width: '100%', padding: '16px', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ flex: 1, textAlign: 'center' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Current</div>
+                <div style={{ fontSize: '20px', fontWeight: 700, color: '#f59e0b' }}>{result?.matchScore || 50}%</div>
+              </div>
+              <div style={{ color: 'var(--text-muted)' }}>
+                <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>arrow_right_alt</span>
+              </div>
+              <div style={{ flex: 1, textAlign: 'center' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Optimized</div>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: '#10b981' }}>95%+</div>
+              </div>
+            </div>
+
+            <button
+              onClick={async () => {
+                await initiateRazorpayPayment();
+              }}
+              style={{
+                background: 'linear-gradient(to right, #4f46e5, #ec4899)',
+                color: 'white',
+                border: 'none',
+                padding: '14px 32px',
+                borderRadius: '8px',
+                fontSize: '15px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 10px 15px -3px rgba(236, 72, 153, 0.3)',
+                transition: 'transform 0.2s',
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>workspace_premium</span>
+              Upgrade to Pro - ₹70
+            </button>
+            
+            <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-muted)' }}>
+              One-time payment. Lifetime access.
+            </p>
+          </div>
+        </div>
+      )}
+
+      </div> {/* End of Paywall Container */}
     </div>
   );
 }

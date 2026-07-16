@@ -9,6 +9,7 @@ import multer from 'multer';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import dotenv from 'dotenv';
+import Razorpay from 'razorpay';
 
 dotenv.config();
 
@@ -23,6 +24,14 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
 });
+
+// Razorpay configuration (env-only; never hardcode credentials)
+const razorpay = (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+  ? new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET
+    })
+  : null;
 
 // NVIDIA NIM API configuration
 const NIM_API_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
@@ -217,6 +226,28 @@ app.post('/api/test-key', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Razorpay create order endpoint for ₹70 Lifetime Access
+app.post('/api/create-order', async (req, res) => {
+  if (!razorpay) {
+    return res.status(503).json({ error: 'Payments are not available right now.' });
+  }
+  try {
+    const options = {
+      amount: 7000, // amount in the smallest currency unit (paise for INR) -> 70 * 100 = 7000
+      currency: "INR",
+      receipt: "receipt_order_" + Date.now(),
+    };
+    
+    const order = await razorpay.orders.create(options);
+    if (!order) return res.status(500).send("Some error occured");
+    
+    res.json(order);
+  } catch (error) {
+    console.error('Razorpay Error:', error);
+    res.status(500).json({ error: error.message || 'Failed to create order' });
   }
 });
 

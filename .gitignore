@@ -7,3 +7,6 @@ dist/
 scratch/
 skills-lock.json
 tsconfig.tsbuildinfo
+.vercel/
+.env.local
+.env*.local
